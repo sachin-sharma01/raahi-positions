@@ -1,0 +1,22 @@
+[project]
+name = "raahi-positions"
+version = "0.1.0"
+description = "Sidereal planet positions, Lahiri ayanamsa and the ascendant from Swiss Ephemeris. No astrology rules."
+license = "AGPL-3.0-only"
+requires-python = "==3.12.*"
+dependencies = [
+    "fastapi>=0.115,<1",
+    "uvicorn>=0.30,<1",
+    "pyswisseph==2.10.3.2",
+]
+
+[dependency-groups]
+dev = ["pytest", "httpx", "pip-audit"]
+
+[tool.uv]
+package = false
+# Wait 7 days before using a newly published package version.
+exclude-newer = "7 days"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
