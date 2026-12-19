@@ -7,6 +7,8 @@ name: deploy
 #   GCP_WIF_PROVIDER   projects/<number>/locations/global/workloadIdentityPools/github/providers/github
 #   GCP_DEPLOY_SA      deployer@<project>.iam.gserviceaccount.com
 #   GCP_RUNTIME_SA     positions@<project>.iam.gserviceaccount.com (no roles needed)
+#   GCP_BUILD_SA       builder@<project>.iam.gserviceaccount.com (roles/run.builder only),
+#                      so the build never runs as the wide default compute account
 
 on:
   push:
@@ -44,6 +46,7 @@ jobs:
           flags: >-
             --no-allow-unauthenticated
             --service-account=${{ vars.GCP_RUNTIME_SA }}
+            --build-service-account=projects/${{ vars.GCP_PROJECT_ID }}/serviceAccounts/${{ vars.GCP_BUILD_SA }}
             --min-instances=0
             --max-instances=3
             --memory=512Mi
