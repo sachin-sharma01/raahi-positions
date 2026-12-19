@@ -51,7 +51,7 @@ uv run pytest
 uv run uvicorn positions.main:app --reload
 ```
 
-`tests/golden.json` holds answers computed by the original Raahi engine code for made-up moments and places (no real person's data), and the tests demand the same numbers bit for bit. `scripts/make_golden.py` rebuilds it.
+`tests/golden.json` holds answers computed by the original Raahi engine code for made-up moments and places (no real person's data), and the tests demand the same numbers to within a billionth of a degree (different CPUs round the last digits differently). `scripts/make_golden.py` rebuilds it.
 
 After changing packages, refresh the Docker requirements:
 

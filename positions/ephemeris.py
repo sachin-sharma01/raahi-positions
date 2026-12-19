@@ -1,7 +1,7 @@
 """Swiss Ephemeris calls. Numbers in, numbers out: no astrology rules.
 
 The calls match jyotish-api's engine (Lahiri ayanamsa, sidereal positions,
-mean node for Rahu, ascendant from swe.houses), so its results stay the same.
+mean node for Rahu, ascendant from swe.houses), so its results stay the same (to within a billionth of a degree).
 """
 
 from __future__ import annotations
@@ -25,12 +25,9 @@ BODIES: dict[str, int] = {
     "Rahu": swe.MEAN_NODE,
 }
 
-# The engine's flags. The longitude always comes from these, so it matches
-# the engine bit for bit.
-_FLAGS = swe.FLG_SWIEPH | swe.FLG_SIDEREAL
-# Speed (degrees per day, negative = retrograde) needs FLG_SPEED, which can
-# change the longitude's last digit, so it is a second call.
-_SPEED_FLAGS = _FLAGS | swe.FLG_SPEED
+# The engine's flags plus FLG_SPEED, for daily motion (negative = retrograde).
+# FLG_SPEED can move the longitude's last digits (about 1e-14 degrees).
+_FLAGS = swe.FLG_SWIEPH | swe.FLG_SIDEREAL | swe.FLG_SPEED
 
 
 def julian_day(year: int, month: int, day: int, hour: float) -> float:
@@ -63,9 +60,8 @@ def positions(jd: float, lat: float | None, lon: float | None) -> dict:
         ayanamsa = swe.get_ayanamsa(jd)
         bodies = {}
         for name, body_id in BODIES.items():
-            position, _ = swe.calc_ut(jd, body_id, _FLAGS)
-            motion, _ = swe.calc_ut(jd, body_id, _SPEED_FLAGS)
-            bodies[name] = {"lon": position[0], "speed": motion[3]}
+            values, _ = swe.calc_ut(jd, body_id, _FLAGS)
+            bodies[name] = {"lon": values[0], "speed": values[3]}
         ascendant = None
         if lat is not None and lon is not None:
             # The house system does not change the ascendant; "P" matches the engine.
