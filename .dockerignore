@@ -1,0 +1,4 @@
+*
+!requirements.txt
+!positions/
+positions/__pycache__
