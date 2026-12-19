@@ -1,0 +1,52 @@
+name: deploy
+
+# Merging to main deploys to Cloud Run (Mumbai). Off until the Google Cloud
+# project exists: set the repo variables below (Settings > Variables), and
+# no key file is ever stored (Workload Identity Federation).
+#   GCP_PROJECT_ID     e.g. raahi-prod
+#   GCP_WIF_PROVIDER   projects/<number>/locations/global/workloadIdentityPools/github/providers/github
+#   GCP_DEPLOY_SA      deployer@<project>.iam.gserviceaccount.com
+#   GCP_RUNTIME_SA     positions@<project>.iam.gserviceaccount.com (no roles needed)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: vars.GCP_PROJECT_ID != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: google-github-actions/auth@9f7340860df7cdfaba9f643d21e26ff0024a5e77 # v3.1.0
+        with:
+          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}
+          service_account: ${{ vars.GCP_DEPLOY_SA }}
+      - uses: google-github-actions/deploy-cloudrun@2028e2d7d30a78c6910e0632e48dd561b064884d # v3.0.1
+        with:
+          service: positions
+          region: asia-south1
+          project_id: ${{ vars.GCP_PROJECT_ID }}
+          source: .
+          # Private: only callers with run.invoker on this service (the
+          # backend's account) get in. Everyone else gets 403.
+          flags: >-
+            --no-allow-unauthenticated
+            --service-account=${{ vars.GCP_RUNTIME_SA }}
+            --min-instances=0
+            --max-instances=3
+            --memory=512Mi
+            --cpu=1
+            --concurrency=20
+            --timeout=30

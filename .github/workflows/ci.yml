@@ -1,0 +1,69 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - name: Install exactly what uv.lock says
+        run: uv sync --frozen
+      - name: requirements.txt (used by the Docker build) matches uv.lock
+        run: |
+          uv export --no-dev --frozen --no-header --format requirements-txt -o /tmp/req.txt -q
+          diff requirements.txt /tmp/req.txt
+      - name: Tests
+        run: uv run pytest -q
+      - name: Packages with known holes
+        run: uv run pip-audit -r requirements.txt --require-hashes --disable-pip
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Build the image and check it answers
+        run: |
+          docker build -t positions .
+          docker run -d --rm -p 8080:8080 --name positions positions
+          for i in $(seq 1 20); do curl -fsS localhost:8080/health && break; sleep 1; done
+          curl -fsS -X POST localhost:8080/v1/positions -H 'content-type: application/json' \
+            -d '{"moments":[{"utc":"2000-01-01T12:00:00Z","lat":23.34,"lon":85.31}]}'
+          docker stop positions
+
+  semgrep:
+    runs-on: ubuntu-latest
+    # Semgrep's official image, pinned by digest (1.136.0).
+    container:
+      image: semgrep/semgrep@sha256:cda1b566fafbf6010a02a3ea1d265b1c8eba4380e489a13891a102243d81ca6f
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Scan the code for unsafe patterns
+        run: |
+          semgrep scan --error --metrics=off \
+            --config p/default --config p/owasp-top-ten --config p/python \
+            --config p/dockerfile --config p/github-actions
+
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks (pinned version, checksum verified)
+        env:
+          VERSION: 8.30.0
+          SHA256: 79a3ab579b53f71efd634f3aaf7e04a0fa0cf206b7ed434638d1547a2470a66e
+        run: |
+          curl -sSL -o gitleaks.tgz "https://github.com/gitleaks/gitleaks/releases/download/v${VERSION}/gitleaks_${VERSION}_linux_x64.tar.gz"
+          echo "${SHA256}  gitleaks.tgz" | sha256sum -c -
+          tar xzf gitleaks.tgz gitleaks
+      - name: Scan full history for keys and passwords
+        run: ./gitleaks git . --redact --verbose
