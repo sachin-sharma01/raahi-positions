@@ -1,9 +1,9 @@
-"""HTTP API: POST /v1/positions and GET /health."""
+"""HTTP API: POST /v1/positions, POST /v1/sun and GET /health."""
 
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -59,6 +59,23 @@ class Moment(BaseModel):
         return ephemeris.julian_day(t.year, t.month, t.day, hour)
 
 
+class Place(BaseModel):
+    """A moment (Julian Day, UT) and a place, for sunrise and sunset."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    jd: Annotated[float, Field(ge=JD_MIN, le=JD_MAX)]
+    lat: Annotated[float, Field(ge=-90, le=90)]
+    lon: Annotated[float, Field(ge=-180, le=180)]
+
+
+class SunRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    mode: Literal["hindu", "visible"] = "hindu"
+    items: Annotated[list[Place], Field(min_length=1, max_length=MAX_MOMENTS)]
+
+
 class PositionsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -107,3 +124,10 @@ def get_positions(body: PositionsRequest) -> dict:
         "ephemeris": ephemeris.ephemeris_used(),
         "results": results,
     }
+
+
+@app.post("/v1/sun")
+def get_sun(body: SunRequest) -> dict:
+    """The first sunrise and sunset after each moment, at its place."""
+    results = [ephemeris.sun_rise_set(i.jd, i.lat, i.lon, body.mode) for i in body.items]
+    return {"mode": body.mode, "ephemeris": ephemeris.ephemeris_used(), "results": results}
