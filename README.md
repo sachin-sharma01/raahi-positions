@@ -1,6 +1,6 @@
 # raahi-positions
 
-Small open-source service that returns sidereal planet positions, Lahiri ayanamsa and the ascendant using Swiss Ephemeris (AGPL-3.0). It holds no astrology rules.
+Small open-source service that returns sidereal planet positions, Lahiri ayanamsa, the ascendant, MC, declinations and sunrise/sunset using Swiss Ephemeris (AGPL-3.0). It holds no astrology rules.
 
 ## Why it is separate and open
 
@@ -26,16 +26,30 @@ Answer:
 ```json
 {"ayanamsa_mode": "lahiri", "ephemeris": "moshier", "results": [
   {"jd": 2451545.0, "ayanamsa": 23.857,
-   "bodies": {"Sun": {"lon": 256.516, "speed": 1.019}, "...": {}},
-   "ascendant": 12.34}
+   "bodies": {"Sun": {"lon": 256.516, "speed": 1.019, "lat": 0.0002, "decl": -23.03}, "...": {}},
+   "ascendant": 12.34, "mc": 283.5}
 ]}
 ```
 
 - `lon`: sidereal longitude in degrees (0 to 360). `speed`: degrees per day; negative means retrograde.
+- `lat`: ecliptic latitude. `decl`: declination (true equator of date), in degrees.
 - Bodies: Sun, Moon, Mars, Mercury, Jupiter, Venus, Saturn, Rahu (mean node). Ketu is Rahu + 180.
-- `ascendant`: sidereal, only when `lat` and `lon` are given; otherwise `null`.
+- `ascendant` and `mc` (the 10th-house point): sidereal, only when `lat` and `lon` are given; otherwise `null`.
 - `ephemeris`: `moshier` means Swiss Ephemeris's built-in model (no data files ship with this service), accurate to about 1 arcsecond.
 - Limits: dates from 1800 to 2400, latitude -90 to 90, longitude -180 to 180, request body up to 64 KB. Anything else gets `422` with the reason.
+
+### `POST /v1/sun`
+
+The first sunrise and the first sunset after each moment, at its place. Up to 500 items.
+
+```json
+{"mode": "hindu", "items": [{"jd": 2451544.2708, "lat": 28.6139, "lon": 77.209}]}
+```
+
+Answer: `{"mode": "hindu", "ephemeris": "moshier", "results": [{"jd": ..., "sunrise": 2451544.574, "sunset": 2451545.0}]}` (Julian Days, UT).
+
+- `mode`: `hindu` (default): centre of the Sun's disc on the horizon, no refraction, the classical Jyotish sunrise. `visible`: upper edge with refraction, as printed in newspapers.
+- `sunrise` or `sunset` is `null` where the Sun doesn't rise or set (polar day or night).
 
 ### `GET /health`
 
